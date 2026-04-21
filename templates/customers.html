@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+
+{% block title %}Customers List{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="bi bi-person-fill me-2"></i>Customers</h4>
+                    <button class="btn btn-primary mb-3" id="addCustomerBtn">
+                        <i class="bi bi-plus-circle-fill me-1"></i>Add Customers
+                    </button>
+                </div>
+            </div>
+            
+            <!--Alert-->
+            <div id="alertBox"></div>
+
+            <div class="table-responsive">
+                <table id="customersTable" class="table table-bordered table-striped table-hover" style="width:100%">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No</th>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Email</th>
+                            <th>Address</th>
+                            <th class="text-center" style="width: 150px;">Actions</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+
+            <template id="actionButtons">
+                <button class="btn btn-sm btn-warning editBtn">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </button>
+
+                <button class="btn btn-sm btn-danger deleteBtn">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </template>
+                  
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3">
+                <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert">
+                    
+                    <div class="d-flex">
+                        <div class="toast-body" id="toastMessage">Message
+                    </div>
+                    
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                        data-bs-dismiss="toast">
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!--Modal form-->
+        <div class="modal fade" id="customerModal" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add Form</h5>
+                        <button class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <form id="customerForm">
+                            <input type="hidden" id="customer_id">
+                            <div class="mb-3">
+                                <label>Name</label>
+                                <input type="text" id="name" class="form-control" required minlength="3" maxlength="50" pattern="^[a-zA-Z\s'-]+$">
+                                <div class="invalid-feedback" id="nameError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Phone</label>
+                                <input type="text" id="phone" class="form-control" required>
+                                <div class="invalid-feedback" id="phoneError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Email</label>
+                                <input type="text" id="email" class="form-control" required>
+                                <div class="invalid-feedback" id="emailError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Address</label>
+                                <input type="text" id="address" class="form-control" required>
+                                <div class="invalid-feedback" id="addressError"></div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" id="saveCustomer">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+
+        const modalEl = document.getElementById('customerModal');
+        const modal = new bootstrap.Modal(modalEl);
+        
+        let table = $('#customersTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/crud_py/customers-data',
+                type: 'GET'
+            },
+                 
+            columns: [
+                { data: 0 },
+                { data: 1 },
+                { data: 2 },
+                { data: 3 },
+                { data: 4 },
+                { data: null, orderable:false }
+            ],
+
+            order: [[0, 'asc']],
+
+            createdRow: function(row, data) {
+
+                let id = data[5];       
+
+                let template = document
+                    .getElementById("actionButtons")
+                    .content
+                    .cloneNode(true);
+
+                template.querySelector('.editBtn').dataset.id = id;
+                template.querySelector('.deleteBtn').dataset.id = id;
+
+                $('td', row).eq(5).html(template);
+            }
+        });
+        
+        function showToast(message, type="success"){
+
+            let toastEl = document.getElementById('liveToast');
+
+            toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
+
+            $('#toastMessage').text(message);
+
+            let toast = new bootstrap.Toast(toastEl, {
+                delay:3000
+            });
+            
+            toast.show();
+        }
+        
+        function validateName(name) {
+            if (!name || name.trim().length === 0) {
+                return 'Nama wajib diisi.';
+            }
+            if (name.trim().length < 3) {
+                return 'Nama minimal 3 karakter.';
+            }
+            if (name.trim().length > 50) {
+                return 'Nama maksimal 50 karakter.';
+            }
+            if (!/^[a-zA-Z\s'-]+$/.test(name.trim())) {
+                return 'Nama hanya boleh mengandung huruf, spasi, tanda petik, dan strip.';
+            }
+            return null;
+        }
+
+        function validatePhone(phone) {
+            if (!phone || phone.trim().length === 0) {
+                return 'Nomor HP wajib diisi.';
+            }
+            if (phone.trim().length < 10) {
+                return 'Nomor HP minimal 10 karakter.';
+            }
+            if (phone.trim().length > 255) {
+                return 'Phone maksimal 255 karakter.';
+            }
+            return null;
+        }
+
+        function showFieldError(inputId, message) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.addClass('is-invalid');
+            errorEl.text(message);
+        }
+
+        function clearFieldError(inputId) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.removeClass('is-invalid');
+            errorEl.text('');
+        }
+
+        $('#name').on('input', function() {
+            clearFieldError('name');
+        });
+
+        $('#phone').on('input', function() {
+            clearFieldError('phone');
+        });
+
+        $('#email').on('input', function() {
+            clearFieldError('email');
+        });
+
+        $('#address').on('input', function() {
+            clearFieldError('address');
+        });
+
+        //EVENT ADD
+        $('#addCustomerBtn').click(function(){
+
+            $('#customer_id').val('');
+            $('#name').val('');
+            $('#phone').val('');
+            $('#email').val('');
+            $('#address').val('');
+            clearFieldError('name');
+            clearFieldError('phone');
+            clearFieldError('email');
+            clearFieldError('address');
+
+            $('.modal-title').text('Add Customer');
+
+            modal.show();
+        });
+
+        //EVENT EDIT
+        $('#customersTable').on('click', '.editBtn', function(){
+
+            let id = $(this).data('id');
+
+            $.get('/crud_py/customers/get-customer/' + id, function(data){
+                
+                $('#customer_id').val(data.id);
+                $('#name').val(data.name);
+                $('#phone').val(data.phone);
+                $('#email').val(data.email);
+                $('#address').val(data.address);
+                clearFieldError('name');
+                clearFieldError('phone');
+                clearFieldError('email');
+                clearFieldError('address');
+
+                $('.modal-title').text('Edit Customer');
+
+                modal.show();
+            });
+        });
+        //EVENT SAVE
+        $('#saveCustomer').click(function(){
+
+            let id = $('#customer_id').val();
+            let name = $('#name').val();
+            let phone = $('#phone').val();
+            let email = $('#email').val();
+            let address = $('#address').val();
+
+            let nameError = validateName(name);
+            if (nameError) {
+                showFieldError('name', nameError);
+                return;
+            }
+
+            let phoneError = validatePhone(phone);
+            if (phoneError) {
+                showFieldError('phone', phoneError);
+                return;
+            }
+
+            let url = '';
+
+            if(id){
+                url = '/crud_py/customers/update/' + id;
+            } else {
+                url = '/crud_py/customers/create/';
+            }
+
+        $.post(url,{
+            name:name,
+            phone:phone,
+            email:email,
+            address:address
+        })
+        .done(function(data){
+            modal.hide();
+            showToast('Customer berhasil disimpan', 'success');
+            setTimeout(() => window.location.reload(), 500);
+        })
+        .fail(function(xhr){
+            let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+            showToast(error, 'danger');
+        });
+
+        });
+
+        //EVENT DELETE
+        
+        $('#customersTable').on('click','.deleteBtn',function(){
+
+            let id = $(this).data('id');
+
+            showConfirm ('Yakin hapus customer ini?', function(){
+                $.get('/crud_py/customers/delete/' + id)
+                .done(function(){
+                    showToast('Customer berhasil dihapus', 'success');
+                    setTimeout(() => window.location.reload(), 500);
+                })
+                .fail(function(xhr){
+                    let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+                    showToast(error, 'danger');
+                });
+            });
+        });
+    });
+</script>
+{% endblock %}

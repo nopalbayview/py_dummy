@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+
+{% block title %}User List{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="bi bi-people-fill me-2"></i>Users</h4>
+                    <button class="btn btn-primary mb-3" id="addUserBtn">
+                        <i class="bi bi-plus-circle-fill me-1"></i>Add User
+                    </button>
+                </div>
+            </div>
+            
+            <!--Alert-->
+            <div id="alertBox"></div>
+
+            <div class="table-responsive">
+                <table id="usersTable" class="table table-bordered table-striped table-hover" style="width:100%">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No</th>
+                            <th>Username</th>
+                            <th>Realname</th>
+                            <th>Email</th>
+                            <th class="text-center" style="width: 150px;">Actions</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+
+            <template id="actionButtons">
+                <button class="btn btn-sm btn-warning editBtn">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </button>
+
+                <button class="btn btn-sm btn-danger deleteBtn">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </template>
+                  
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3">
+                <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert">
+                    
+                    <div class="d-flex">
+                        <div class="toast-body" id="toastMessage">Message
+                    </div>
+                    
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                        data-bs-dismiss="toast">
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!--Modal form-->
+        <div class="modal fade" id="userModal" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add Form</h5>
+                        <button class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <form id="userForm">
+                            <input type="hidden" id="user_id">
+                            <div class="mb-3">
+                                <label>Username</label>
+                                <input type="text" id="name" class="form-control" required minlength="3" maxlength="50" pattern="^[a-zA-Z\s'-]+$">
+                                <div class="invalid-feedback" id="nameError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Realname</label>
+                                <input type="text" id="realname" class="form-control" required>
+                                <div class="invalid-feedback" id="realnameError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Email</label>
+                                <input type="text" id="email" class="form-control" required>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Password <span id="passwordHint" class="text-muted">(minimal 6 karakter)</span></label>
+                                <input type="password" id="password" class="form-control" minlength="6">
+                                <div class="invalid-feedback" id="passwordError"></div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" id="saveUser">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+
+        const modalEl = document.getElementById('userModal');
+        const modal = new bootstrap.Modal(modalEl);
+        
+        let table = $('#usersTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/crud_py/users-data',
+                type: 'GET'
+            },
+                 
+            columns: [
+                { data: 0 },
+                { data: 1 },
+                { data: 2 },
+                { data: 3 },
+                { data: null, orderable:false }
+            ],
+
+            order: [[0, 'asc']],
+
+            createdRow: function(row, data) {
+
+                let id = data[4];
+
+                let template = document
+                    .getElementById("actionButtons")
+                    .content
+                    .cloneNode(true);
+
+                template.querySelector('.editBtn').dataset.id = id;
+                template.querySelector('.deleteBtn').dataset.id = id;
+
+                $('td', row).eq(4).html(template);
+            }
+        });
+        
+        function showToast(message, type="success"){
+
+            let toastEl = document.getElementById('liveToast');
+
+            toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
+
+            $('#toastMessage').text(message);
+
+            let toast = new bootstrap.Toast(toastEl, {
+                delay:3000
+            });
+            
+            toast.show();
+        }
+        
+        function validateName(name) {
+            if (!name || name.trim().length === 0) {
+                return 'Nama wajib diisi.';
+            }
+            if (name.trim().length < 3) {
+                return 'Nama minimal 3 karakter.';
+            }
+            if (name.trim().length > 50) {
+                return 'Nama maksimal 50 karakter.';
+            }
+            if (!/^[a-zA-Z\s'-]+$/.test(name.trim())) {
+                return 'Nama hanya boleh mengandung huruf, spasi, tanda petik, dan strip.';
+            }
+            return null;
+        }
+
+        function validateRealname(realname) {
+            if (!realname || realname.trim().length === 0) {
+                return 'Nama lengkap wajib diisi.';
+            }
+            if (realname.trim().length < 3) {
+                return 'Nama lengkap minimal 3 karakter.';
+            }
+            if (realname.trim().length > 255) {
+                return 'Nama lengkap maksimal 255 karakter.';
+            }
+            return null;
+        }
+
+        function showFieldError(inputId, message) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.addClass('is-invalid');
+            errorEl.text(message);
+        }
+
+        function clearFieldError(inputId) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.removeClass('is-invalid');
+            errorEl.text('');
+        }
+
+        $('#name').on('input', function() {
+            clearFieldError('name');
+        });
+
+        $('#realname').on('input', function() {
+            clearFieldError('realname');
+        });
+
+        $('#email').on('input', function() {
+            clearFieldError('email');
+        });
+
+        $('#password').on('input', function() {
+            clearFieldError('password');
+        });
+
+        //EVENT ADD
+        $('#addUserBtn').click(function(){
+
+            $('#user_id').val('');
+            $('#name').val('');
+            $('#realname').val('');
+            $('#email').val('');
+            $('#password').val('');
+            $('#password').attr('required', true);
+            $('#passwordHint').text('(minimal 6 karakter)');
+            clearFieldError('name');
+            clearFieldError('realname');
+            clearFieldError('email');
+            clearFieldError('password');
+
+            $('.modal-title').text('Add User');
+
+            modal.show();
+        });
+
+        //EVENT EDIT
+        $('#usersTable').on('click', '.editBtn', function(){
+
+            let id = $(this).data('id');
+
+            $.get('/crud_py/get-user/' + id, function(data){
+                
+                $('#user_id').val(data.id);
+                $('#name').val(data.name);
+                $('#realname').val(data.realname);
+                $('#email').val(data.email);
+                $('#password').val('');
+                $('#password').removeAttr('required');
+                $('#passwordHint').text('(kosongkan jika tidak ingin diubah)');
+                clearFieldError('name');
+                clearFieldError('realname');
+                clearFieldError('email');
+                clearFieldError('password');
+
+                $('.modal-title').text('Edit User');
+
+                modal.show();
+            });
+        });
+        //EVENT SAVE
+        $('#saveUser').click(function(){
+
+            let id = $('#user_id').val();
+            let name = $('#name').val();
+            let realname = $('#realname').val();
+            let email = $('#email').val();
+            let password = $('#password').val();
+
+            let nameError = validateName(name);
+            if (nameError) {
+                showFieldError('name', nameError);
+                return;
+            }
+
+            let realnameError = validateRealname(realname);
+            if (realnameError) {
+                showFieldError('realname', realnameError);
+                return;
+            }
+
+            if (!id && (!password || password.length < 6)) {
+                showFieldError('password', 'Password minimal 6 karakter');
+                return;
+            }
+
+            let url = '';
+
+            if(id){
+                url = '/crud_py/update/' + id;
+            } else {
+                url = '/crud_py/create/';
+            }
+
+        $.post(url,{
+            name:name,
+            realname:realname,
+            email:email,
+            password:password
+        })
+        .done(function(data){
+            modal.hide();
+            showToast('User berhasil disimpan', 'success');
+            setTimeout(() => window.location.reload(), 500);
+        })
+        .fail(function(xhr){
+            let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+            showToast(error, 'danger');
+        });
+
+        });
+
+        //EVENT DELETE
+        
+        $('#usersTable').on('click','.deleteBtn',function(){
+
+            let id = $(this).data('id');
+
+            showConfirm ('Yakin hapus user ini?', function(){
+                $.get('/crud_py/delete/' + id)
+                .done(function(){
+                    showToast('User berhasil dihapus', 'success');
+                    setTimeout(() => window.location.reload(), 500);
+                })
+                .fail(function(xhr){
+                    let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+                    showToast(error, 'danger');
+                });
+            });
+        });
+    });
+</script>
+{% endblock %}

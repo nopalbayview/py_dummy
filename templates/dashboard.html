@@ -1,0 +1,79 @@
+    {% extends "base.html" %}
+
+    {% block title %}Dashboard - Home{% endblock %}
+
+    {% block content %}
+<style>
+        .card {
+    transition: all 0.25s ease;
+    border-radius: 12px;
+}
+
+.card:hover {
+    transform: translateY(-6px) scale(1.02);
+    box-shadow: 0 15px 30px rgba(0,0,0,0.15);
+}
+
+.card i {
+    transition: 0.3s;
+}
+
+.card:hover i {
+    transform: scale(1.15);
+}
+</style>
+    <h2 class="mb-3">
+        <i class="bi bi-speedometer2 fill me-2"></i>Dashboard</h2>
+
+    <div class="row">
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-info">
+                <div class="inner">
+                    <h3>{{ total_users }}</h3>
+                    <p>Total Users</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-users"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-success">
+                <div class="inner">
+                    <h3>{{ total_items }}</h3>
+                    <p>Total Cars</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-car"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-warning">
+                <div class="inner">
+                    <h3>{{ total_customers }}</h3>
+                    <p>Total Customers</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-person"></i>
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-3 col-6">
+            <div class="small-box bg-danger">
+                <div class="inner">
+                    <h3>{{ total_requests }}</h3>
+                    <p>Total Requests</p>
+                </div>
+                <div class="icon">
+                    <i class="fas fa-cart-shopping"></i>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% endblock %}

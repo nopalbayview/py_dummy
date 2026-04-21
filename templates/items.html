@@ -1,0 +1,317 @@
+{% extends "base.html" %}
+
+{% block title %}Item List{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="bi bi-car-front-fill me-2"></i>Car List</h4>
+                    <button class="btn btn-primary mb-3" id="addItemBtn">
+                        <i class="bi bi-plus-circle-fill me-1"></i>Add Item
+                    </button>
+                </div>
+            </div>
+            
+            <!--Alert-->
+            <div id="alertBox"></div>
+
+            <div class="table-responsive">
+                <table id="itemsTable" class="table table-bordered table-striped table-hover" style="width:100%">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No</th>
+                            <th>Product</th>
+                            <th>Jenis</th>
+                            <th>Description</th>
+                            <th class="text-center" style="width: 150px;">Actions</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+
+            <template id="actionButtons">
+                <button class="btn btn-sm btn-warning editBtn">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </button>
+
+                <button class="btn btn-sm btn-danger deleteBtn">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </template>
+                  
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3">
+                <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert">
+                    
+                    <div class="d-flex">
+                        <div class="toast-body" id="toastMessage">Message
+                    </div>
+                    
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                        data-bs-dismiss="toast">
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!--Modal form-->
+        <div class="modal fade" id="itemModal" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add Car</h5>
+                        <button class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <form id="itemForm">
+                            <input type="hidden" id="item_id">
+                            <div class="mb-3">
+                                <label>Product</label>
+                                <input type="text" id="product" class="form-control" required minlength="3" maxlength="255">
+                                <div class="invalid-feedback" id="productError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Jenis</label>
+                                <input type="text" id="category" class="form-control" required>
+                                <div class="invalid-feedback" id="categoryError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Description</label>
+                                <small class="text-muted"> Opsional</small>
+                                <textarea id="description" class="form-control" rows="3"></textarea>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" id="saveItem">Save</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+
+        const modalEl = document.getElementById('itemModal');
+        const modal = new bootstrap.Modal(modalEl);
+        
+        let table = $('#itemsTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/crud_py/items-data',
+                type: 'GET'
+            },
+                 
+            columns: [
+                { data: 0 },
+                { data: 1 },
+                { data: 2 },
+                { data: 3 },
+                { data: null, orderable:false }
+            ],
+
+            order: [[0, 'asc']],
+
+            createdRow: function(row, data) {
+
+                let id = data[4];
+
+                let template = document
+                    .getElementById("actionButtons")
+                    .content
+                    .cloneNode(true);
+
+                template.querySelector('.editBtn').dataset.id = id;
+                template.querySelector('.deleteBtn').dataset.id = id;
+
+                $('td', row).eq(4).html(template);
+            }
+        });
+        
+        function showToast(message, type="success"){
+
+            let toastEl = document.getElementById('liveToast');
+
+            toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
+
+            $('#toastMessage').text(message);
+
+            let toast = new bootstrap.Toast(toastEl, { delay: 3000 });
+            
+            toast.show();
+        }
+        
+        function validateProduct(product) {
+            if (!product || product.trim().length === 0) {
+                return 'Product wajib diisi.';
+            }
+            if (product.trim().length < 3) {
+                return 'Product minimal 3 karakter.';
+            }
+            if (product.trim().length > 255) {
+                return 'Product maksimal 255 karakter.';
+            }
+            if (!/^[a-zA-Z0-9\s'.-]+$/.test(product.trim())) {
+                return 'Product hanya boleh mengandung huruf, angka, spasi, titik, tanda petik, dan strip.';
+            }
+            return null;
+        }
+
+        function validateCategory(category) {
+            if (!category || category.trim().length === 0) {
+                return 'Kategori wajib diisi.';
+            }
+            if (category.trim().length < 3) {
+                return 'Kategori minimal 3 karakter.';
+            }
+            if (category.trim().length > 255) {
+                return 'Kategori maksimal 255 karakter.';
+            }
+            return null;
+        }
+
+        function showFieldError(inputId, message) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.addClass('is-invalid');
+            errorEl.text(message);
+        }
+
+        function clearFieldError(inputId) {
+            const inputEl = $('#' + inputId);
+            const errorEl = $('#' + inputId + 'Error');
+            inputEl.removeClass('is-invalid');
+            errorEl.text('');
+        }
+
+        $('#product').on('input', function() {
+            clearFieldError('product');
+        });
+
+        $('#category').on('input', function() {
+            clearFieldError('category');
+        });
+
+        $('#description').on('input', function() {
+            clearFieldError('description');
+        });
+
+        //EVENT ADD
+        $('#addItemBtn').click(function(){
+
+            $('#item_id').val('');
+            $('#product').val('');
+            $('#category').val('');
+            $('#description').val('');
+            clearFieldError('product');
+            clearFieldError('category');
+
+            $('.modal-title').text('Add Item');
+
+            modal.show();
+        });
+
+        //EVENT EDIT
+        $('#itemsTable').on('click', '.editBtn', function(){
+
+            let id = $(this).data('id');
+
+            $.get('/crud_py/items/' + id)
+            .done(function(data){
+                $('#item_id').val(data.id);
+                $('#product').val(data.product);
+                $('#category').val(data.category);
+                $('#description').val(data.description || '');
+                clearFieldError('product');
+                clearFieldError('category');
+
+                $('.modal-title').text('Edit Item');
+
+                modal.show();
+            })
+            .fail(function(xhr){
+                let error = xhr.responseJSON?.error || 'Terjadi kesalahan saat load data';
+                showToast(error, 'danger');
+            });
+        });
+        //EVENT SAVE
+        $('#saveItem').click(function(){
+
+            let id = $('#item_id').val();
+            let product = $('#product').val();
+            let category = $('#category').val();
+            let description = $('#description').val();
+
+            let productError = validateProduct(product);
+            if (productError) {
+                showFieldError('product', productError);
+                return;
+            }
+
+            let categoryError = validateCategory(category);
+            if (categoryError) {
+                showFieldError('category', categoryError);
+                return;
+            }
+
+            let url = '';
+
+            if(id){
+                url = '/crud_py/items/update/' + id;
+            } else {
+                url = '/crud_py/items/create';
+            }
+
+        $.post(url,{
+            product:product,
+            category:category,
+            description:description
+        })
+        .done(function(data){
+            modal.hide();
+            showToast('Item berhasil disimpan', 'success');
+            setTimeout(() => window.location.reload(), 500);
+        })
+        .fail(function(xhr){
+            let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+            showToast(error, 'danger');
+        });
+
+        });
+
+        //EVENT DELETE
+        
+        $('#itemsTable').on('click','.deleteBtn',function(){
+
+            let id = $(this).data('id');
+
+            showConfirm('Yakin hapus mobil ini?', function(){
+                $.get('/crud_py/items/delete/' + id)
+                .done(function(){
+                    showToast('Item berhasil dihapus', 'success');
+                    setTimeout(() => window.location.reload(), 500);
+                })
+                .fail(function(xhr){
+                    let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+                    showToast(error, 'danger');
+                });
+            });
+        });
+    });
+</script>
+{% endblock %}

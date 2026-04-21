@@ -1,0 +1,301 @@
+{% extends "base.html" %}
+
+{% block title %}Request List{% endblock %}
+
+{% block content %}
+
+<div class="row">
+    <div class="col-12">
+        <div class="card shadow-sm border-0">
+            <div class="card-header bg-white py-3">
+                <div class="d-flex justify-content-between align-items-center">
+                    <h4 class="mb-0"><i class="bi bi-cart-fill me-2"></i>Requests</h4>
+                    <button class="btn btn-primary mb-3" id="addRequestsBtn">
+                        <i class="bi bi-plus-circle-fill me-1"></i>Add Request
+                    </button>
+                </div>
+            </div>
+            
+            <!--Alert-->
+            <div id="alertBox"></div>
+
+            <div class="table-responsive">
+                <table id="requestsTable" class="table table-bordered table-striped table-hover" style="width:100%">
+                    <thead class="table-light">
+                        <tr>
+                            <th>No</th>
+                            <th>Request Code</th>
+                            <th>Customer Name</th>
+                            <th>Total Price</th>
+                            <th>Notes</th>
+                            <th class="text-center" style="width: 150px;">Actions</th>
+                        </tr>
+                    </thead>
+                </table>
+            </div>
+
+            <template id="actionButtons">
+                <button class="btn btn-sm btn-warning editBtn">
+                    <i class="bi bi-pencil-square"></i> Edit
+                </button>
+
+                <button class="btn btn-sm btn-danger deleteBtn">
+                    <i class="bi bi-trash"></i> Delete
+                </button>
+            </template>
+                  
+            <!-- Toast Container -->
+            <div class="toast-container position-fixed top-0 end-0 p-3">
+                <div id="liveToast" class="toast align-items-center text-bg-success border-0" role="alert">
+                    
+                    <div class="d-flex">
+                        <div class="toast-body" id="toastMessage">Message
+                    </div>
+                    
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto"
+                        data-bs-dismiss="toast">
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!--Modal form-->
+        <div class="modal fade" id="requestsModal" data-bs-backdrop="static" data-bs-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+
+                    <div class="modal-header">
+                        <h5 class="modal-title">Add Form</h5>
+                        <button class="btn-close" data-bs-dismiss="modal"></button>
+                    </div>
+
+                    <div class="modal-body">
+                        <form id="requestsForm">
+                            <input type="hidden" id="request_id">
+
+                            <div class="mb-3">
+                                <label>Request Code</label>
+                                <input type="text" id="request_code" class="form-control" readonly>
+                                <div class="invalid-feedback" id="phoneError"></div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label>Customer Name</label>
+                                <select id="customer_id" class="form-select"></select>
+                            </div>
+        
+                            <div class="mb-3">
+                                <label>Notes</label>
+                                <textarea id="notes" class="form-control"></textarea>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                        <button class="btn btn-primary" id="saveRequests">Save</button>
+                    </div>
+
+                    <table class="table" id="detailTable">
+                <thead>
+                    <tr>
+                        <th>Item</th>
+                        <th>Price</th>
+                        <th>Qty</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody></tbody>
+            </table>
+
+            <button type="button" id="addDetailRow" class="btn btn-sm btn-success">
+                + Add Item
+            </button>
+                </div>
+            </div>
+        </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    $(document).ready(function() {
+        
+        let table = $('#requestsTable').DataTable({
+            processing: true,
+            serverSide: true,
+            ajax: {
+                url: '/crud_py/requests/requests-data',
+                type: 'GET'
+            },
+                 
+            columns: [
+                { data: 0 },
+                { data: 1 },
+                { data: 2 },
+                { 
+                    data: 3,
+                    render: function(data){
+                        return new Intl.NumberFormat('id-ID', {
+                            style: 'currency',
+                            currency: 'IDR',
+                            minimumFractionDigits: 0
+                        }).format(data);
+                    }
+                },
+                { data: 4},
+                { data: null, orderable:false }
+            ],
+
+            order: [[0, 'asc']],
+
+            createdRow: function(row, data) {
+
+                let id = data[5];       
+
+                let template = document
+                    .getElementById("actionButtons")
+                    .content
+                    .cloneNode(true);
+
+                template.querySelector('.editBtn').dataset.id = id;
+                template.querySelector('.deleteBtn').dataset.id = id;
+
+                $('td', row).eq(5).html(template);
+            }
+        });
+        
+        function showToast(message, type="success"){
+
+            let toastEl = document.getElementById('liveToast');
+
+            toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
+
+            $('#toastMessage').text(message);
+
+            let toast = new bootstrap.Toast(toastEl, {
+                delay:3000
+            });
+            
+            toast.show();
+        }
+
+        //format rupiah
+
+        function formatRupiah(angka){
+            let number_string = angka.replace(/[^,\d]/g, '').toString();
+            let split = number_string.split(',');
+            let sisa = split[0].length % 3;
+            let rupiah = split[0].substr(0, sisa);
+            let ribuan = split[0].substr(sisa).match(/\d{3}/gi);
+
+            if(ribuan){
+                let separator = sisa ? '.' : '';
+                rupiah += separator + ribuan.join('.');
+            }
+
+            return 'Rp' + ribuan;
+        }
+
+        function getNumberOnly(rupiah){
+            return rupiah.replace(/[^0-9]/g, '');
+        }    
+        $('#price').on('keyup', function(){
+            let value = $(this).val();
+            $(this).val(formatRupiah(value));
+        });
+    
+
+    // SELECT2
+    
+    //console.log($.fn.select2);
+    
+    $('#customer_id').select2({
+        theme: 'bootstrap-5',
+        width: '100%',
+        ajax: {
+            url: '/crud_py/requests/customers-dropdown',
+            dataType: 'json',
+            processResults: function(data){
+                return {
+                    results: data
+                };
+            }
+        }
+    });
+    
+    $('#item_id').select2({
+        theme: 'bootstrap-5',    
+        width: '100%',
+        dropdownParent: $('#requestsModal'),
+        ajax: {
+            url: '/crud_py/requests/items-dropdown',
+            dataType: 'json',
+            processResults: function(data){
+                return {
+                    results: data
+                };
+            }
+        }
+    });
+    
+    // ADD
+    $('#addRequestsBtn').click(function(){
+        $('#customer_id').val(null).trigger('change');
+        $('#notes').val('');
+        $('#request_code').val('Auto Generate');
+        $('.modal-title').text('Add Request');
+        window.location.href = '/crud_py/requests/create';
+    });
+
+    //EDIT
+    $('#requestsTable').on('click', '.editBtn', function(){
+        let id = $(this).data('id');
+        window.location.href = '/crud_py/requests/edit/' + id;
+    });
+        
+    //SAVE
+    $('#saveRequests').click(function(){
+
+        let customer_id = $('#customer_id').val();
+        let notes = $('#notes').val();
+
+        if(!customer_id){
+            showToast('Customer wajib dipilih', 'danger');
+            return;
+        }
+
+        $.post('/crud_py/requests/create',{
+            customer_id: customer_id,
+            notes: notes
+        })
+        .done(function(){
+            window.location.href = '/crud_py/requests';
+        })
+        .fail(function(xhr){
+            let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+            showToast(error, 'danger');
+        });
+    });
+
+    //EVENT DELETE
+    $('#requestsTable').on('click', '.deleteBtn', function(){
+        let id = $(this).data('id');
+        showConfirm('Yakin hapus request ini?', function(){
+            $.get('/crud_py/requests/delete/' + id)
+            .done(function(){
+                showToast('Request berhasil dihapus', 'success');
+                setTimeout(() => location.reload(), 500);
+            })
+            .fail(function(xhr){
+                let error = xhr.responseJSON?.error || 'Terjadi kesalahan';
+                showToast(error, 'danger');
+            });
+        });
+    });
+});
+
+</script>
+{% endblock %}
