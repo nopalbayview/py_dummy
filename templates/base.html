@@ -234,55 +234,55 @@ body{
 
 
 <script>
-let confirmCallback = null;
-
-function showToast(message, type="success"){
-
-    let toastEl = document.getElementById('liveToast');
-
-    if(!toastEl) return;
-
-    toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
-
-    $('#toastMessage').text(message);
-
-    let toast = new bootstrap.Toast(toastEl, { 
-        delay: 3000 
-    });
-    toast.show();
-}
-
-function showConfirm(message, callback){
-    $('#confirmMessage').text(message);
-    confirmCallback = callback;
-
-    let modal = new bootstrap.Modal(document.getElementById('confirmModal'));
-    modal.show();
-}
-
-$('#confirmOk').click(function(){
-    if(confirmCallback){
-        confirmCallback();
+    let confirmCallback = null;
+    
+    function showToast(message, type="success"){
+    
+        let toastEl = document.getElementById('liveToast');
+    
+        if(!toastEl) return;
+    
+        toastEl.className = 'toast align-items-center text-bg-'+type+' border-0';
+    
+        $('#toastMessage').text(message);
+    
+        let toast = new bootstrap.Toast(toastEl, { 
+            delay: 3000 
+        });
+        toast.show();
     }
-    $('#confirmModal').modal('hide');
-});
-
-// LOGOUT (UPDATED)
-function confirmLogout(e){
-    e.preventDefault();
-
-    showConfirm('Anda yakin ingin logout?', function(){
-        showToast('Berhasil logout', 'success');
-
-        setTimeout(() => {
-            window.location.href = '/crud_py/logout';
-        }, 1500);
+    
+    function showConfirm(message, callback){
+        $('#confirmMessage').text(message);
+        confirmCallback = callback;
+    
+        let modal = new bootstrap.Modal(document.getElementById('confirmModal'));
+        modal.show();
+    }
+    
+    $('#confirmOk').click(function(){
+        if(confirmCallback){
+            confirmCallback();
+        }
+        $('#confirmModal').modal('hide');
     });
-}
-
-$('#sidebarCollapse').on('click', function() {
-    $('#sidebar').toggleClass('active');
-});
+    
+    // LOGOUT (UPDATED)
+    function confirmLogout(e){
+        e.preventDefault();
+    
+        showConfirm('Anda yakin ingin logout?', function(){
+            showToast('Berhasil logout', 'success');
+        
+            setTimeout(() => {
+                window.location.href = '/crud_py/logout';
+            }, 1500);
+        });
+    }
+    
+    $('#sidebarCollapse').on('click', function() {
+        $('#sidebar').toggleClass('active');
+    });
 </script>
     
 <div class="toast-container position-fixed top-0 end-0 p-3">
